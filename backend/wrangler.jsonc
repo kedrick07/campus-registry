@@ -1,0 +1,17 @@
+{
+  // Name of the Worker
+  "name": "campus-registry-api",
+  // Entry file of the Worker
+  "main": "src/index.js",
+  // Which version of the Workers runtime behaviour to use
+  "compatibility_date": "2026-12-22",
+  // Databases the Worker can use; the code reads this one as env.DB
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "campus-registry-db",
+      // Replace with the ID printed by "wrangler d1 create"
+      "database_id": "YOUR_DATABASE_ID"
+    }
+  ]
+}
