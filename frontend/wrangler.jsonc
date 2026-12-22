@@ -1,0 +1,11 @@
+{
+  // A second Worker that only serves the built React files
+  "name": "campus-registry-web",
+  "compatibility_date": "2026-12-22",
+  "assets": {
+    // Output of "npm run build"
+    "directory": "./dist",
+    // Unknown paths get index.html
+    "not_found_handling": "single-page-application"
+  }
+}

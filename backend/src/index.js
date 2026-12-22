@@ -1,53 +1,54 @@
-import { eq } from "drizzle-orm";
+// Entry point: routing, CORS and last-resort error handling
 import { drizzle } from "drizzle-orm/d1";
-import { students } from "./schema.js";
+import { addCorsHeaders, errorResponse, preflight } from "./lib/http.js";
+import { handleLogin, isAuthenticated } from "./routes/auth.js";
+import { handleCourses } from "./routes/courses.js";
+import { handleEnrolments } from "./routes/enrolments.js";
+import { handleStudents } from "./routes/students.js";
+
+// Returns the handler for a path, or null for unknown paths
+function findRoute(pathname) {
+  if (pathname === "/api/students") return handleStudents;
+  if (pathname === "/api/courses") return handleCourses;
+
+  const match = pathname.match(/^\/api\/students\/([^/]+)\/courses$/);
+  if (match) return (request, db, url) => handleEnrolments(request, db, url, match[1]);
+
+  return null;
+}
+
+async function handleRequest(request, env) {
+  const url = new URL(request.url);
+  const isLogin = url.pathname === "/api/auth/login";
+  const route = findRoute(url.pathname);
+
+  if (!route && !isLogin) return errorResponse("Not found", 404);
+  // Preflights carry no token, so they must be answered before the check
+  if (request.method === "OPTIONS") return preflight();
+
+  if (isLogin) return handleLogin(request, drizzle(env.DB), env);
+
+  // Every other route needs a token
+  if (!(await isAuthenticated(request, env))) {
+    const response = errorResponse("Authentication required", 401);
+    response.headers.set("WWW-Authenticate", "Bearer");
+    return response;
+  }
+
+  return route(request, drizzle(env.DB), url);
+}
 
 export default {
   async fetch(request, env) {
-    const db = drizzle(env.DB);
-
-    if (request.method === "GET") {
-      const result = await db.select().from(students).all();
-      return Response.json(result);
+    let response;
+    try {
+      response = await handleRequest(request, env);
+    } catch (error) {
+      // Log the details for the developer, but don't send them to the client
+      console.error(error);
+      response = errorResponse("Internal server error", 500);
     }
-
-    if (request.method === "POST") {
-      let body;
-      try {
-        body = await request.json();
-      } catch (error) {
-        if (!(error instanceof SyntaxError)) throw error;
-        return Response.json({ error: "Invalid JSON" }, { status: 400 });
-      }
-
-      if (
-        !body ||
-        typeof body.name !== "string" ||
-        typeof body.email !== "string" ||
-        !body.name.trim() ||
-        !body.email.trim()
-      ) {
-        return Response.json({ error: "Name and email are required" }, { status: 400 });
-      }
-
-      const student = await db.insert(students).values({
-        name: body.name.trim(),
-        email: body.email.trim()
-      }).returning().get();
-      return Response.json(student, { status: 201 });
-    }
-
-    if (request.method === "DELETE") {
-      const idText = new URL(request.url).searchParams.get("id");
-      const id = Number(idText);
-      if (!idText || !/^\d+$/.test(idText) || !Number.isSafeInteger(id) || id < 1) {
-        return Response.json({ error: "A positive integer id is required" }, { status: 400 });
-      }
-
-      await db.delete(students).where(eq(students.id, id)).run();
-      return Response.json({ message: "Student deleted" });
-    }
-
-    return Response.json({ error: "Method not allowed" }, { status: 405 });
+    // Error responses need CORS headers too, or the browser can't read them
+    return addCorsHeaders(response, request, env);
   }
 };

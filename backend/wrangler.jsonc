@@ -5,12 +5,39 @@
   "main": "src/index.js",
   // Which version of the Workers runtime behaviour to use
   "compatibility_date": "2026-12-22",
+  // Environment variables; the code reads this one as env.ALLOWED_ORIGIN
+  "vars": {
+    // The only website allowed to call the API from another origin (CORS)
+    "ALLOWED_ORIGIN": "http://localhost:5173"
+  },
   // Databases the Worker can use; the code reads this one as env.DB
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "campus-registry-db",
-      "database_id": "d90e4c59-7a88-4e50-9215-e618868f8361"
+      "database_id": "d90e4c59-7a88-4e50-9215-e618868f8361",
+      // Where "wrangler d1 migrations apply" finds the .sql files made by Drizzle Kit
+      "migrations_dir": "migrations"
     }
-  ]
+  ],
+  // Used only with --env production (npm run deploy). The settings above stay for local dev
+  "env": {
+    "production": {
+      // Without this, the Worker would be named campus-registry-api-production
+      "name": "campus-registry-api",
+      // vars and d1_databases are not inherited, so both are repeated here
+      "vars": {
+        // The deployed frontend's URL, with no trailing slash
+        "ALLOWED_ORIGIN": "https://campus-registry-web.YOUR_SUBDOMAIN.workers.dev"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "campus-registry-db",
+          "database_id": "d90e4c59-7a88-4e50-9215-e618868f8361",
+          "migrations_dir": "migrations"
+        }
+      ]
+    }
+  }
 }

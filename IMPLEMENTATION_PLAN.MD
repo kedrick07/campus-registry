@@ -17,7 +17,7 @@ A full-stack student records app built with React, Cloudflare Workers, Cloudflar
 
 ### Architecture
 
-React frontend -> HTTP/JSON (GET, POST, DELETE) -> Cloudflare Worker -> Drizzle ORM -> D1
+React frontend -> HTTP/JSON (GET, POST, PUT, DELETE) -> Cloudflare Worker -> Drizzle ORM -> D1
 
 React never connects to D1 directly. It sends requests to the Worker, and the Worker uses Drizzle to query D1.
 
@@ -29,7 +29,7 @@ React never connects to D1 directly. It sends requests to the Worker, and the Wo
 | Worker (`name` in wrangler.jsonc) | `campus-registry-api` |
 | D1 database | `campus-registry-db` |
 | D1 binding | `DB` (must stay exactly `DB`) |
-| Table | `students` |
+| Tables | `students`, `courses`, `enrolments`, `users` |
 
 ## 3. Project structure
 
@@ -37,15 +37,26 @@ React never connects to D1 directly. It sends requests to the Worker, and the Wo
 campus-registry/
 ├── backend/
 │   ├── src/
-│   │   ├── index.js      # Worker API
+│   │   ├── index.js      # entry point: routing, CORS, auth check
+│   │   ├── routes/       # students, courses, enrolments, auth
+│   │   ├── lib/          # http, validate, password, token
 │   │   └── schema.js     # Drizzle schema
+│   ├── migrations/       # SQL applied to D1
+│   ├── scripts/          # create-admin.js
+│   ├── test/             # API tests
+│   ├── drizzle.config.js
+│   ├── vitest.config.js
 │   ├── wrangler.jsonc
 │   └── package.json
 ├── frontend/
 │   ├── src/
+│   │   ├── components/
+│   │   ├── api.js
 │   │   ├── App.jsx
 │   │   └── main.jsx
+│   ├── .env.example
 │   ├── vite.config.js
+│   ├── wrangler.jsonc    # static-assets Worker
 │   └── package.json
 ├── .gitignore
 └── README.md
@@ -78,11 +89,13 @@ Copy the returned `database_id` into `backend/wrangler.jsonc`:
   "name": "campus-registry-api",
   "main": "src/index.js",
   "compatibility_date": "2026-12-22",
+  "vars": { "ALLOWED_ORIGIN": "http://localhost:5173" },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "campus-registry-db",
-      "database_id": "YOUR_DATABASE_ID"
+      "database_id": "YOUR_DATABASE_ID",
+      "migrations_dir": "migrations"
     }
   ]
 }
@@ -90,31 +103,29 @@ Copy the returned `database_id` into `backend/wrangler.jsonc`:
 
 ### 5.2 Schema (`backend/src/schema.js`)
 
-```js
-import { sqliteTable, integer, text } from "drizzle-orm/sqlite-core";
+| Table | Columns |
+|---|---|
+| `students` | `id`, `name`, `email` (unique), `course` (old, no longer used) |
+| `courses` | `id`, `code` (unique), `name` |
+| `enrolments` | `student_id`, `course_id` (unique together, both cascade on delete) |
+| `users` | `id`, `username` (unique), `password_hash`, `created_at` |
 
-export const students = sqliteTable("students", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  name: text("name").notNull(),
-  email: text("email").notNull()
-});
-```
-
-### 5.3 Create the local table
+### 5.3 Create the local tables
 
 ```bash
-npx wrangler d1 execute campus-registry-db --local --command "CREATE TABLE students (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL);"
+npm run db:migrate:local
+npm run create-admin -- yourname
 ```
 
-The SQL columns must match the Drizzle schema.
+Drizzle Kit writes the SQL files and Wrangler applies them. `backend/.dev.vars` must contain `JWT_SECRET`. For the full setup, the migration workflow and upgrading an older database, see [README.md](./README.md#local-setup).
 
 ### 5.4 Worker API (`backend/src/index.js`)
 
-Uses `drizzle(env.DB)` and handles:
-- GET: list all students
-- POST: validate `name` and `email`, insert, return 201
-- DELETE: validate `?id=` (positive integer), delete by id
-- Anything else: 405
+`index.js` handles CORS, checks the token and passes the request to a module in `src/routes`, which uses `drizzle(env.DB)`:
+- `auth.js`: login
+- `students.js`: list (search, sort, pages), add, update, delete
+- `courses.js`: list, add, update, delete
+- `enrolments.js`: enrol and unenrol a student
 
 ### 5.5 Frontend
 
@@ -128,7 +139,7 @@ npm install
 
 `frontend/vite.config.js` proxies `/api` to `http://localhost:8787`.
 
-`App.jsx` holds `students`, `name` and `email` state. It loads the list with `fetch("/api/students")` in `useEffect`, adds with POST, and deletes with `DELETE /api/students?id=`.
+`App.jsx` shows the login form or the registry. `api.js` adds the token to every request and returns to login on 401. The components handle the student form, the searchable list with sorting and pages, and courses. Every URL starts with `${VITE_API_BASE_URL}`, which is empty in development so the proxy is used. Errors are shown in the page, and buttons are disabled while a request is in progress.
 
 ## 6. Running locally
 
@@ -141,26 +152,33 @@ npm install
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/api/students` | Retrieve all students |
-| POST | `/api/students` | Add a student |
-| DELETE | `/api/students?id=1` | Delete student with ID 1 |
+| POST | `/api/auth/login` | Get a token |
+| GET | `/api/students?search=&sort=&order=&page=&pageSize=` | List students |
+| POST, PUT `?id=`, DELETE `?id=` | `/api/students` | Add, update, delete a student |
+| POST, DELETE `?courseId=` | `/api/students/:id/courses` | Enrol, unenrol |
+| GET, POST, PUT `?id=`, DELETE `?id=` | `/api/courses` | Manage courses |
+| OPTIONS | any | CORS preflight |
 
-POST body:
-
-```json
-{ "name": "Aina", "email": "aina@example.com" }
-```
+Everything except login and OPTIONS needs `Authorization: Bearer <token>`. Parameters, bodies, rules and status codes are in [README.md](./README.md#api).
 
 ## 8. Troubleshooting
 
 - **Missing DB binding:** the binding in `wrangler.jsonc` must be exactly `DB`.
-- **Table not found:** run the CREATE TABLE command with `--local`.
+- **Table not found:** run `npm run db:migrate:local` in `backend`.
+- **Login returns 500:** `JWT_SECRET` is missing or too short.
 - **React can't reach the API:** check Wrangler is on port 8787 and the Vite proxy is set.
 - **Module not found:** check file names, import paths, and that `drizzle-orm` is installed in `backend`.
 
 ## 9. Known limitations
 
-This is a local-development prototype. DELETE returns a success message even if the ID doesn't exist. Before public deployment, add stronger validation, error handling, authentication and production CORS controls.
+This is a learning project.
+- Login has no rate limit or lockout; the short delay does not stop parallel guessing.
+- Tokens cannot be revoked before they expire (8 hours), and there are no roles or password changes.
+- Password hashing uses 100,000 iterations (the Workers maximum); login on the Free plan's CPU limit is untested.
+- Only one website origin is allowed, so preview or custom-domain URLs are blocked unless `ALLOWED_ORIGIN` is changed to them.
+- The email check is a basic format check and does not prove the address exists.
+
+The full list is in [README.md](./README.md#known-limitations).
 
 ## 10. Development plan
 
@@ -179,29 +197,60 @@ This is a local-development prototype. DELETE returns a success message even if 
 - [x] Write README (this document, trimmed) with screenshots
 
 ### Phase 3: Lab exercises
-- [ ] Add a `course` column (SQL table, Drizzle schema, React form)
-- [ ] Add a PUT endpoint and an Edit button
+- [x] Add a `course` column (SQL table, Drizzle schema, React form)
+- [x] Add a PUT endpoint and an Edit button
 - [ ] Write a short explanation of the data flow from button click to D1
 
 ### Phase 4: Hardening
-- [ ] Return 404 when deleting a non-existent ID
-- [ ] Stricter validation (email format, duplicate emails, length limits)
-- [ ] Proper error handling and loading/error states in React
-- [ ] Separate routes by path instead of method only
-- [ ] Restrict CORS for production
+- [x] Return 404 when deleting a non-existent ID
+- [x] Stricter validation (email format, duplicate emails, length limits)
+- [x] Proper error handling and loading/error states in React
+- [x] Separate routes by path instead of method only
+- [x] Restrict CORS for production
 
 ### Phase 5: Deployment
-- [ ] Create the remote D1 table (run SQL without `--local`)
-- [ ] Deploy the Worker with `npx wrangler deploy`
-- [ ] Deploy the frontend (e.g. Cloudflare Pages) and point it at the Worker URL
+
+Two Workers: `campus-registry-api` (API + D1) and `campus-registry-web` (static assets from `frontend/dist`). Cloudflare Pages is not used.
+
+Preparation:
+- [x] Add `backend/schema.sql` (table and unique index; since replaced by `backend/migrations` in Phase 6)
+- [x] Add `VITE_API_BASE_URL` support and `frontend/.env.example`
+- [x] Add a production `ALLOWED_ORIGIN` (wrangler `env.production`)
+- [x] Add `frontend/wrangler.jsonc` and `deploy` scripts
+- [x] Check locally: build, syntax check, `wrangler deploy --dry-run`
+- [x] Write the deployment steps
+
+Remote (run by hand):
+- [ ] Apply the migrations to the remote D1 (`npm run db:migrate:remote`)
+- [ ] Set the `JWT_SECRET` secret
+- [ ] Create the remote admin user
+- [ ] Deploy the API Worker (`cd backend && npm run deploy`)
+- [ ] Deploy the frontend static-assets Worker (`cd frontend && npm run deploy`) pointed at the API URL
+- [ ] Set the production `ALLOWED_ORIGIN` to the frontend URL and redeploy the API
+- [ ] Test the live site
 - [ ] Add the live link to the README
 
+#### Deployment steps
+
+Use made-up data only. Run `npm install` in `backend` and `frontend` first. More detail, including checks for an existing remote table, is in [README.md](./README.md#deployment).
+
+1. `cd backend && npx wrangler login` (skip if `npx wrangler whoami` shows your account).
+2. `npm run db:migrate:remote`.
+3. `npx wrangler secret put JWT_SECRET --env production` (a new random value, at least 32 characters).
+4. Set `VITE_API_BASE_URL` in `frontend/.env.production.local` to the API URL, and `env.production.vars.ALLOWED_ORIGIN` in `backend/wrangler.jsonc` to the frontend URL (no trailing slashes).
+5. `npm run deploy` in `backend`.
+6. `cd ../frontend && npm run deploy`. If either URL differs from step 4, correct it and deploy again.
+7. `cd ../backend && npm run create-admin -- yourname --print`, then run the printed command.
+8. Test the live site and add the link to the README.
+
+`wrangler dev` uses the top-level `ALLOWED_ORIGIN` (localhost); `npm run deploy` uses `env.production`. `database_id` in `wrangler.jsonc` is an identifier, not a secret; see the README if you want it out of a public repo.
+
 ### Phase 6: Portfolio extras (optional)
-- [ ] Authentication
-- [ ] Search, sorting and pagination
-- [ ] Migrations with Drizzle Kit
-- [ ] Tests for the API
-- [ ] Courses table and enrolment relation
+- [x] Authentication
+- [x] Search, sorting and pagination
+- [x] Migrations with Drizzle Kit
+- [x] Tests for the API
+- [x] Courses table and enrolment relation
 
 ## 11. Submission checklist
 

@@ -1,0 +1,5 @@
+# Copy this file to .dev.vars (gitignored) and set your own value.
+# Generate one with: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+# It signs login tokens: at least 32 characters, and different from production.
+# Production uses a Wrangler secret instead: npx wrangler secret put JWT_SECRET --env production
+JWT_SECRET=
