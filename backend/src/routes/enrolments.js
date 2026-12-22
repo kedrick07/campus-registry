@@ -13,10 +13,17 @@ async function respondWithStudent(db, student, status = 200) {
 
 // /api/students/:id/courses
 export async function handleEnrolments(request, db, url, idText) {
-  if (request.method !== "POST" && request.method !== "DELETE") return methodNotAllowed();
+  if (request.method !== "GET" && request.method !== "POST" && request.method !== "DELETE") return methodNotAllowed();
 
   const studentId = parseId(idText);
   if (studentId === null) return errorResponse("A positive integer id is required", 400);
+
+  if (request.method === "GET") {
+    const student = await findStudent(db, studentId);
+    if (!student) return errorResponse("Student not found", 404);
+    const [result] = await withCourses(db, [student]);
+    return Response.json(result.courses);
+  }
 
   if (request.method === "DELETE") {
     const courseId = parseId(url.searchParams.get("courseId"));

@@ -108,7 +108,8 @@ Copy the returned `database_id` into `backend/wrangler.jsonc`:
 | `students` | `id`, `name`, `email` (unique), `course` (old, no longer used) |
 | `courses` | `id`, `code` (unique), `name` |
 | `enrolments` | `student_id`, `course_id` (unique together, both cascade on delete) |
-| `users` | `id`, `username` (unique), `password_hash`, `role`, `created_at` |
+| `users` | `id`, `username` (unique), `email` (nullable, unique), `password_hash`, `role`, `created_at` |
+| `registration_limits` | Shared one-hour registration attempt counter |
 
 ### 5.3 Create the local tables
 
@@ -122,7 +123,7 @@ Drizzle Kit writes the SQL files and Wrangler applies them. `backend/.dev.vars` 
 ### 5.4 Worker API (`backend/src/index.js`)
 
 `index.js` handles CORS, checks the token and passes the request to a module in `src/routes`, which uses `drizzle(env.DB)`:
-- `auth.js`: login
+- `auth.js`: login and student self-registration
 - `students.js`: list (search, sort, pages), add, update, delete
 - `courses.js`: list, add, update, delete
 - `enrolments.js`: enrol and unenrol a student
@@ -153,17 +154,19 @@ npm install
 
 | Method | Endpoint | Purpose |
 |---|---|---|
+| POST | `/api/auth/register` | Create a read-only user and get a token |
 | POST | `/api/auth/login` | Get a token |
 | GET | `/api/auth/me` | Current signed-in user |
 | GET, POST, DELETE `?id=` | `/api/users` | List users; admins create and delete |
 | PUT | `/api/users/:id/password` | Change own password or admin reset |
 | GET | `/api/students?search=&sort=&order=&page=&pageSize=` | List students |
 | POST, PUT `?id=`, DELETE `?id=` | `/api/students` | Add, update, delete a student |
-| POST, DELETE `?courseId=` | `/api/students/:id/courses` | Enrol, unenrol |
+| GET, POST, DELETE `?courseId=` | `/api/students/:id/courses` | List enrolments, enrol, unenrol |
 | GET, POST, PUT `?id=`, DELETE `?id=` | `/api/courses` | Manage courses |
 | OPTIONS | any | CORS preflight |
 
-Everything except login and OPTIONS needs `Authorization: Bearer <token>`. Parameters, bodies, rules and status codes are in [README.md](./README.md#api).
+Everything except registration, login and OPTIONS needs `Authorization: Bearer <token>`. Only admins can change student, course and enrolment records. Parameters, bodies, rules and status codes are in [README.md](./README.md#api).
+Registration accepts only `@student.upm.edu.my` addresses, normalized to lowercase, but does not verify ownership. A shared D1 counter limits registration to 30 attempts per hour, not per IP.
 Create the first admin with `npm run create-admin -- yourname`. Existing
 accounts become admins in migration 0004; old tokens require a new login.
 
@@ -179,6 +182,8 @@ accounts become admins in migration 0004; old tokens require a new login.
 
 This is a learning project.
 - Login has no rate limit or lockout; the short delay does not stop parallel guessing.
+- Registration does not verify email ownership; anyone can claim a qualifying address and read records.
+- The global registration cap can be exhausted by one caller and does not stop distributed traffic.
 - Password changes do not revoke issued tokens; deleting a user invalidates their tokens on the next request.
 - Password hashing uses 100,000 iterations (the Workers maximum); login on the Free plan's CPU limit is untested.
 - Only one website origin is allowed, so preview or custom-domain URLs are blocked unless `ALLOWED_ORIGIN` is changed to them.

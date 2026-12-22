@@ -1,7 +1,7 @@
 // Entry point: routing, CORS and last-resort error handling
 import { drizzle } from "drizzle-orm/d1";
 import { addCorsHeaders, errorResponse, methodNotAllowed, preflight } from "./lib/http.js";
-import { currentUser, handleLogin } from "./routes/auth.js";
+import { currentUser, handleLogin, handleRegister } from "./routes/auth.js";
 import { handleCourses } from "./routes/courses.js";
 import { handleEnrolments } from "./routes/enrolments.js";
 import { handleStudents } from "./routes/students.js";
@@ -27,14 +27,16 @@ function findRoute(pathname) {
 async function handleRequest(request, env) {
   const url = new URL(request.url);
   const isLogin = url.pathname === "/api/auth/login";
+  const isRegister = url.pathname === "/api/auth/register";
   const route = findRoute(url.pathname);
 
-  if (!route && !isLogin) return errorResponse("Not found", 404);
+  if (!route && !isLogin && !isRegister) return errorResponse("Not found", 404);
   // Preflights carry no token, so they must be answered before the check
   if (request.method === "OPTIONS") return preflight();
 
   const db = drizzle(env.DB);
   if (isLogin) return handleLogin(request, db, env);
+  if (isRegister) return handleRegister(request, db, env);
 
   // Every other route needs a token
   const user = await currentUser(request, db, env);
@@ -44,6 +46,11 @@ async function handleRequest(request, env) {
     return response;
   }
 
+  const isRegistry = url.pathname === "/api/students" || url.pathname === "/api/courses" ||
+    /^\/api\/students\/[^/]+\/courses$/.test(url.pathname);
+  if (isRegistry && user.role !== "admin" && ["POST", "PUT", "DELETE"].includes(request.method)) {
+    return errorResponse("Admin access required", 403);
+  }
   return route(request, db, url, user);
 }
 

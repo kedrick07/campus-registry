@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-function StudentItem({ student, courses, disabled, onEdit, onDelete, onEnrol, onUnenrol }) {
+function StudentItem({ student, courses, canEdit, disabled, onEdit, onDelete, onEnrol, onUnenrol }) {
   const [courseId, setCourseId] = useState('')
   const available = courses.filter((course) => !student.courses.some((taken) => taken.id === course.id))
   // Forget a selection that is no longer offered
@@ -19,15 +19,15 @@ function StudentItem({ student, courses, disabled, onEdit, onDelete, onEnrol, on
             {student.courses.map((course) => (
               <li key={course.id} title={course.name}>
                 {course.code} · {course.name}
-                <button type="button" onClick={() => onUnenrol(student, course)} disabled={disabled} aria-label={`Remove ${student.name} from ${course.code}`}>
+                {canEdit && <button type="button" onClick={() => onUnenrol(student, course)} disabled={disabled} aria-label={`Remove ${student.name} from ${course.code}`}>
                   ×
-                </button>
+                </button>}
               </li>
             ))}
           </ul>
         )}
 
-        {available.length > 0 && (
+        {canEdit && available.length > 0 && (
           <div className="enrol">
             <select value={selected} onChange={(event) => setCourseId(event.target.value)} aria-label={`Course for ${student.name}`}>
               <option value="">Choose a course…</option>
@@ -42,14 +42,14 @@ function StudentItem({ student, courses, disabled, onEdit, onDelete, onEnrol, on
         )}
       </div>
 
-      <div className="student-actions">
+      {canEdit && <div className="student-actions">
         <button className="edit-button" type="button" onClick={() => onEdit(student)} disabled={disabled} aria-label={`Edit ${student.name}`}>
           Edit
         </button>
         <button className="delete-button" type="button" onClick={() => onDelete(student)} disabled={disabled} aria-label={`Delete ${student.name}`}>
           Delete
         </button>
-      </div>
+      </div>}
     </li>
   )
 }

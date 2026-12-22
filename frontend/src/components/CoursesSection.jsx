@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-function CoursesSection({ courses, disabled, onAdd, onDelete }) {
+function CoursesSection({ courses, canEdit, disabled, onAdd, onDelete }) {
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
 
@@ -26,15 +26,15 @@ function CoursesSection({ courses, disabled, onAdd, onDelete }) {
           {courses.map((course) => (
             <li key={course.id}>
               <span><strong>{course.code}</strong> {course.name}</span>
-              <button className="delete-button" type="button" onClick={() => onDelete(course)} disabled={disabled} aria-label={`Delete course ${course.code}`}>
+              {canEdit && <button className="delete-button" type="button" onClick={() => onDelete(course)} disabled={disabled} aria-label={`Delete course ${course.code}`}>
                 Delete
-              </button>
+              </button>}
             </li>
           ))}
         </ul>
       )}
 
-      <form onSubmit={submit}>
+      {canEdit && <form onSubmit={submit}>
         <label htmlFor="course-code">Course code</label>
         <input id="course-code" maxLength={20} pattern="\s*[A-Za-z0-9_\-]+\s*" title="Letters, digits, - and _" value={code} onChange={(event) => setCode(event.target.value)} required />
 
@@ -44,7 +44,7 @@ function CoursesSection({ courses, disabled, onAdd, onDelete }) {
         <button type="submit" disabled={disabled}>
           Add course <span aria-hidden="true">&rarr;</span>
         </button>
-      </form>
+      </form>}
     </section>
   )
 }

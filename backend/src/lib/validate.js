@@ -2,6 +2,26 @@ import { parseId, readJson } from "./http.js";
 
 // Each reader returns cleaned values, or { error } with a message for a 400
 
+export function validPassword(password) {
+  return typeof password === "string" && password.length >= 10 && password.length <= 72;
+}
+
+export async function readRegistration(request) {
+  const { body, error } = await readJson(request);
+  if (error) return { error };
+
+  const rawEmail = typeof body?.email === "string" ? body.email.trim() : "";
+  if (rawEmail.length > 254 || !/^[a-z0-9._+-]{1,64}@student\.upm\.edu\.my$/i.test(rawEmail)) {
+    return { error: "Enter a valid @student.upm.edu.my email address" };
+  }
+  if (!validPassword(body?.password)) return { error: "Password must be 10-72 characters" };
+
+  const email = rawEmail.toLowerCase();
+  const localPart = email.slice(0, email.lastIndexOf("@"));
+  const username = localPart.replace(/[^a-z0-9_]/g, "_").slice(0, 32).padEnd(3, "_");
+  return { registration: { email, username, password: body.password } };
+}
+
 export async function readStudent(request) {
   const { body, error } = await readJson(request);
   if (error) return { error };
@@ -65,7 +85,9 @@ export async function readCredentials(request) {
 
   if (!username || !password) return { error: "Username and password are required" };
   // Caps the work an anonymous request can cause
-  if (username.length > 32 || password.length > 200) return { error: "Username or password is too long" };
+  if (username.length > (username.includes("@") ? 254 : 32) || password.length > 200) {
+    return { error: "Username or password is too long" };
+  }
 
   return { credentials: { username, password } };
 }

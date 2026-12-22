@@ -30,13 +30,20 @@ export const enrolments = sqliteTable("enrolments", {
   index("enrolments_course_idx").on(table.courseId)
 ]);
 
-// Accounts are created by an admin; there is no public sign-up
 export const users = sqliteTable("users", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   username: text("username").notNull(),
+  email: text("email"),
   passwordHash: text("password_hash").notNull(),
   role: text("role").notNull().default("user"),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`)
 }, (table) => [
-  uniqueIndex("users_username_unique").on(table.username)
+  uniqueIndex("users_username_unique").on(table.username),
+  uniqueIndex("users_email_unique").on(table.email)
 ]);
+
+export const registrationLimits = sqliteTable("registration_limits", {
+  id: integer("id").primaryKey(),
+  windowStart: integer("window_start").notNull(),
+  attempts: integer("attempts").notNull()
+});

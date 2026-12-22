@@ -1,6 +1,7 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { errorResponse, isUniqueViolation, methodNotAllowed, parseId, readJson } from "../lib/http.js";
 import { hashPassword, verifyPassword } from "../lib/password.js";
+import { validPassword } from "../lib/validate.js";
 import { users } from "../schema.js";
 
 const publicFields = {
@@ -9,10 +10,6 @@ const publicFields = {
   role: users.role,
   created_at: users.createdAt
 };
-
-function validPassword(password) {
-  return typeof password === "string" && password.length >= 10 && password.length <= 72;
-}
 
 export async function handleUsers(request, db, url, current) {
   if (request.method === "GET") {

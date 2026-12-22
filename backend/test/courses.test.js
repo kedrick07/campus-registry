@@ -89,7 +89,7 @@ describe("enrolments", () => {
     expect((await enrol(student.id, "1")).status).toBe(400);
     expect((await enrol("abc", course.id)).status).toBe(400);
     expect((await api(`/api/students/${student.id}/courses`, { method: "DELETE" })).status).toBe(400);
-    expect((await api(`/api/students/${student.id}/courses`)).status).toBe(405);
+    expect((await api(`/api/students/${student.id}/courses`, { method: "PATCH" })).status).toBe(405);
   });
 
   it("finds students by course code or name", async () => {

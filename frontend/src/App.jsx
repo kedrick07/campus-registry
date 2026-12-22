@@ -62,7 +62,7 @@ function App() {
         <div><p className="error-message" role="alert">{userError}</p><button className="edit-button" type="button" onClick={() => setRetry((n) => n + 1)}>Try again</button></div>
       ) : !user ? <p className="empty" role="status">Loading your account…</p> : page === 'password' ? (
         <ChangePassword user={user} />
-      ) : page === 'users' && user.role === 'admin' ? <UsersPage currentUser={user} /> : <Registry />}
+      ) : page === 'users' && user.role === 'admin' ? <UsersPage currentUser={user} /> : <Registry canEdit={user.role === 'admin'} />}
     </main>
   )
 }

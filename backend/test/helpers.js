@@ -13,7 +13,8 @@ export function useEmptyDatabase() {
       env.DB.prepare("DELETE FROM enrolments"),
       env.DB.prepare("DELETE FROM students"),
       env.DB.prepare("DELETE FROM courses"),
-      env.DB.prepare("DELETE FROM users")
+      env.DB.prepare("DELETE FROM users"),
+      env.DB.prepare("DELETE FROM registration_limits")
     ]);
     await env.DB.prepare("INSERT INTO users (id, username, password_hash, role) VALUES (999999, 'tester', 'unused', 'admin')").run();
   });

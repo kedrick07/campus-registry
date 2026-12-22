@@ -7,7 +7,7 @@ import StudentItem from './StudentItem.jsx'
 const SORTS = [['name', 'Name'], ['email', 'Email'], ['id', 'ID']]
 
 // The logged-in page
-function Registry() {
+function Registry({ canEdit }) {
   const [searchText, setSearchText] = useState('') // what is typed
   const [query, setQuery] = useState({ search: '', sort: 'id', order: 'asc', page: 1 }) // what is fetched
   const [version, setVersion] = useState(0) // increase to fetch again
@@ -145,8 +145,8 @@ function Registry() {
 
       <div className="layout">
         <div className="side">
-          <StudentForm key={editing?.id ?? 'new'} student={editing} disabled={busy} onSave={saveStudent} onCancel={() => setEditing(null)} />
-          <CoursesSection courses={courses} disabled={busy} onAdd={addCourse} onDelete={deleteCourse} />
+          {canEdit && <StudentForm key={editing?.id ?? 'new'} student={editing} disabled={busy} onSave={saveStudent} onCancel={() => setEditing(null)} />}
+          <CoursesSection courses={courses} canEdit={canEdit} disabled={busy} onAdd={addCourse} onDelete={deleteCourse} />
         </div>
 
         <section className="list-section" aria-labelledby="students-heading">
@@ -183,13 +183,13 @@ function Registry() {
               {result.data.length === 0 ? (
                 !loading && (
                   <p className="empty">
-                    {query.search ? 'No students match your search.' : 'No students yet. Add the first record to get started.'}
+                    {query.search ? 'No students match your search.' : canEdit ? 'No students yet. Add the first record to get started.' : 'No students yet.'}
                   </p>
                 )
               ) : (
                 <ul className="student-list">
                   {result.data.map((student) => (
-                    <StudentItem key={student.id} student={student} courses={courses ?? []} disabled={busy || loading} onEdit={setEditing} onDelete={deleteStudent} onEnrol={enrol} onUnenrol={unenrol} />
+                    <StudentItem key={student.id} student={student} courses={courses ?? []} canEdit={canEdit} disabled={busy || loading} onEdit={setEditing} onDelete={deleteStudent} onEnrol={enrol} onUnenrol={unenrol} />
                   ))}
                 </ul>
               )}

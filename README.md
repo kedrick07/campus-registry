@@ -139,6 +139,7 @@ enrolments.
 | `0002_copy_course_text` | Hand-written: copies old course text into the new tables |
 | `0003_users` | Admin accounts |
 | `0004_user_roles` | Adds roles and makes existing accounts admins |
+| `0005_student_registration` | Nullable unique user email and registration attempt counter |
 
 The old `students.course` column is no longer used by the API or UI. It is
 kept as an untouched copy of the original text, because dropping it would be
@@ -150,18 +151,38 @@ or spelling become separate courses.
 
 ## Authentication
 
-There is no public sign-up. `npm run create-admin -- <username>` asks for a
-password (12-200 characters, not shown) and adds the user to the **local**
-database. With `--print` it instead prints the command for the remote database.
-Use it to create the first admin after migrating. Existing accounts become
-admins in migration `0004_user_roles`; new accounts default to `user`.
+Students can register with an address ending in exactly `@student.upm.edu.my`.
+Registration trims and lowercases the email; the local part must contain 1-64
+letters, digits, `.`, `_`, `+` or `-`. **The address is not verified by email**:
+anyone can claim a qualifying address, so this is not proof of student status.
+Registration creates a `user` account and signs it in immediately.
+
+The username is derived from the local part: `.`, `+` and `-` become `_`, it
+is truncated to 32 characters and padded with `_` to at least 3. If the email
+or derived username is already taken, registration returns the same
+`Account already exists` error. Log in using either username or email.
+
+`npm run create-admin -- <username>` asks for a password (12-200 characters,
+not shown) and adds the user to the **local** database. With `--print` it
+instead prints the command for the remote database. Use it to create the first
+admin after migrating. Existing accounts become admins in migration
+`0004_user_roles`; existing admins do not need an email.
 
 Admins can create and delete users and reset other users' passwords in the
 Users page. An admin cannot delete their own account or the last admin. Every
 signed-in user can change their own password with their current password, and
-can access student and course records. The Users page is hidden from non-admins,
-but the API's user list is available to all signed-in users. The list never
-contains password hashes. There is no role editing.
+can read student, course and enrolment records; only admins can create, edit,
+delete, enrol or unenrol them. This applies to all `user` accounts, including
+ones created by an admin. The Users page is hidden from non-admins, but the
+API's user list is available to all signed-in users. The list never contains
+password hashes. There is no role editing.
+
+Registration permits at most 30 attempts across the whole application in a
+one-hour window beginning with the first attempt. Invalid and duplicate
+attempts count. The D1 counter is shared across Worker instances; requests
+after the limit receive 429. Failed registration responses wait 0.5 seconds.
+The cap is global, not per-IP: anyone can exhaust it for everyone, and it
+does not prevent distributed traffic or protect the login endpoint.
 
 - **Passwords:** PBKDF2-SHA-256, random 16-byte salt, 100,000 iterations.
   That is the most Cloudflare Workers allows. OWASP suggests 600,000, so use a
@@ -186,12 +207,13 @@ out. Never commit `.dev.vars` or `.env` files.
 
 ## API
 
-Send `Authorization: Bearer <token>` on every request except login and
+Send `Authorization: Bearer <token>` on every request except registration, login and
 `OPTIONS`. Request bodies are JSON.
 
 | Method | Endpoint | Purpose | Success |
 |---|---|---|---|
-| POST | `/api/auth/login` | Body `{username, password}`, returns `{token}` | 200 |
+| POST | `/api/auth/register` | Body `{email, password}`, returns `{token}` for a read-only user | 201 |
+| POST | `/api/auth/login` | Body `{username, password}`; username can be an email; returns `{token}` | 200 |
 | GET | `/api/auth/me` | Current `{id, username, role}` | 200 |
 | GET | `/api/users` | List `{id, username, role, created_at}` for signed-in users | 200 |
 | POST | `/api/users` | Admin: create `{username, password, role?}` | 201 |
@@ -201,6 +223,7 @@ Send `Authorization: Bearer <token>` on every request except login and
 | POST | `/api/students` | Add a student, body `{name, email}` | 201 |
 | PUT | `/api/students?id=1` | Replace name and email | 200 |
 | DELETE | `/api/students?id=1` | Delete a student and their enrolments | 200 |
+| GET | `/api/students/1/courses` | List a student's enrolments | 200 |
 | POST | `/api/students/1/courses` | Enrol, body `{courseId}` | 201 |
 | DELETE | `/api/students/1/courses?courseId=2` | Unenrol | 200 |
 | GET | `/api/courses` | All courses (an array, ordered by code) | 200 |
@@ -208,6 +231,10 @@ Send `Authorization: Bearer <token>` on every request except login and
 | PUT | `/api/courses?id=2` | Replace code and name | 200 |
 | DELETE | `/api/courses?id=2` | Delete a course and its enrolments | 200 |
 | OPTIONS | any of the above | CORS preflight | 204 |
+
+Student, course and enrolment writes require an admin. Registration rejects a
+supplied `Origin` other than the configured frontend origin; clients without
+an `Origin` may still call the API.
 
 ### GET /api/students
 
@@ -239,6 +266,8 @@ unenrolling return one student in the same shape as an item of `data`.
 - Course `code`: 1-20 of letters, digits, `-` and `_`; stored uppercased, unique.
 - Course `name`: 1-100 characters after trimming.
 - New username: 3-32 letters, numbers or underscores, trimmed, lowercased and unique.
+- Registration email: at most 254 characters, with a 1-64 character local part
+  of letters, digits, `.`, `_`, `+` or `-` and exactly `@student.upm.edu.my`.
 - New or changed password: 10-72 characters. Existing passwords are unchanged.
 - New user `role`: `admin` or `user`; defaults to `user`.
 
@@ -257,6 +286,7 @@ Other fields, including the old `course`, are ignored.
 | 404 | Unknown path, student, course, enrolment or user |
 | 405 | Unsupported method |
 | 409 | Duplicate email, course code or username; already enrolled; or last admin deletion |
+| 429 | Registration attempt limit reached |
 | 500 | Unexpected error (no details returned) |
 
 Errors look like `{"error":"Email already exists"}`. CORS headers are sent only
@@ -375,8 +405,11 @@ This is a learning project.
 - **Sessions:** logging out or changing a password does not cancel an already
   issued token. Deleting a user or changing their role invalidates their tokens
   on the next request; changing `JWT_SECRET` invalidates all tokens.
-- **Accounts:** all signed-in users can read the user list and manage student
-  and course records; only user administration is restricted to admins.
+- **Accounts and privacy:** student addresses are not verified; anyone can
+  register a made-up qualifying address and read student and course records.
+  All signed-in users can also read the user list. Use made-up data only.
+- **Registration abuse:** the shared 30-attempt hourly cap is not per-IP and
+  can be exhausted by one caller; it does not stop distributed traffic.
 - **Password hashing cost:** 100,000 iterations is below current OWASP advice.
   On the Workers Free plan, login may also exceed the CPU time limit; this has
   not been tested on a deployed Worker.
