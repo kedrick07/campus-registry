@@ -4,7 +4,7 @@ import { createToken } from "../src/lib/token.js";
 
 export const ORIGIN = env.ALLOWED_ORIGIN;
 
-const validToken = await createToken({ id: 1, username: "tester" }, env.JWT_SECRET);
+const validToken = await createToken({ id: 999999, username: "tester", role: "admin" }, env.JWT_SECRET);
 
 // Empties the tables before each test so tests don't depend on each other
 export function useEmptyDatabase() {
@@ -15,6 +15,7 @@ export function useEmptyDatabase() {
       env.DB.prepare("DELETE FROM courses"),
       env.DB.prepare("DELETE FROM users")
     ]);
+    await env.DB.prepare("INSERT INTO users (id, username, password_hash, role) VALUES (999999, 'tester', 'unused', 'admin')").run();
   });
 }
 

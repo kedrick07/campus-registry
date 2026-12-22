@@ -28,7 +28,7 @@
       // vars and d1_databases are not inherited, so both are repeated here
       "vars": {
         // The deployed frontend's URL, with no trailing slash
-        "ALLOWED_ORIGIN": "https://campus-registry-web.YOUR_SUBDOMAIN.workers.dev"
+        "ALLOWED_ORIGIN": "https://campus-registry-web.s-kedrick07.workers.dev"
       },
       "d1_databases": [
         {

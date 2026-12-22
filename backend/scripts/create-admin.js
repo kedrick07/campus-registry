@@ -49,7 +49,7 @@ async function askPassword() {
 try {
   if (!process.stdin.isTTY) throw new Error("Run this in an interactive terminal");
   const hash = await hashPassword(await askPassword());
-  const sql = `INSERT INTO users (username, password_hash) VALUES ('${username}', '${hash}');`;
+  const sql = `INSERT INTO users (username, password_hash, role) VALUES ('${username}', '${hash}', 'admin');`;
 
   if (printOnly) {
     console.log("\nRun this from backend/ to create the production admin:\n");

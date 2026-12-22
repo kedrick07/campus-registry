@@ -19,7 +19,7 @@ function importSecret(secret) {
 }
 
 export async function createToken(user, secret, now = Math.floor(Date.now() / 1000)) {
-  const payload = encodeJson({ sub: user.id, username: user.username, iat: now, exp: now + TOKEN_SECONDS });
+  const payload = encodeJson({ sub: user.id, username: user.username, role: user.role, iat: now, exp: now + TOKEN_SECONDS });
   const data = `${HEADER}.${payload}`;
   const signature = await crypto.subtle.sign("HMAC", await importSecret(secret), encoder.encode(data));
   return `${data}.${encode(new Uint8Array(signature))}`;
@@ -37,7 +37,9 @@ export async function verifyToken(token, secret) {
     const valid = await crypto.subtle.verify("HMAC", key, decode(signature), encoder.encode(`${header}.${payload}`));
     if (!valid) return null;
     const data = JSON.parse(new TextDecoder().decode(decode(payload)));
-    return data.exp > Date.now() / 1000 ? data : null;
+    return Number.isSafeInteger(data.sub) && data.sub > 0 &&
+      typeof data.username === "string" && ["admin", "user"].includes(data.role) &&
+      typeof data.exp === "number" && data.exp > Date.now() / 1000 ? data : null;
   } catch {
     // Not valid base64
     return null;

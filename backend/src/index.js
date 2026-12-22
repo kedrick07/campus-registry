@@ -1,15 +1,22 @@
 // Entry point: routing, CORS and last-resort error handling
 import { drizzle } from "drizzle-orm/d1";
-import { addCorsHeaders, errorResponse, preflight } from "./lib/http.js";
-import { handleLogin, isAuthenticated } from "./routes/auth.js";
+import { addCorsHeaders, errorResponse, methodNotAllowed, preflight } from "./lib/http.js";
+import { currentUser, handleLogin } from "./routes/auth.js";
 import { handleCourses } from "./routes/courses.js";
 import { handleEnrolments } from "./routes/enrolments.js";
 import { handleStudents } from "./routes/students.js";
+import { handleUsers, handleUserPassword } from "./routes/users.js";
 
 // Returns the handler for a path, or null for unknown paths
 function findRoute(pathname) {
   if (pathname === "/api/students") return handleStudents;
   if (pathname === "/api/courses") return handleCourses;
+  if (pathname === "/api/users") return handleUsers;
+  if (pathname === "/api/auth/me") return (request, _db, _url, user) =>
+    request.method === "GET" ? Response.json(user) : methodNotAllowed();
+
+  const passwordMatch = pathname.match(/^\/api\/users\/([^/]+)\/password$/);
+  if (passwordMatch) return (request, db, url, user) => handleUserPassword(request, db, user, passwordMatch[1]);
 
   const match = pathname.match(/^\/api\/students\/([^/]+)\/courses$/);
   if (match) return (request, db, url) => handleEnrolments(request, db, url, match[1]);
@@ -26,16 +33,18 @@ async function handleRequest(request, env) {
   // Preflights carry no token, so they must be answered before the check
   if (request.method === "OPTIONS") return preflight();
 
-  if (isLogin) return handleLogin(request, drizzle(env.DB), env);
+  const db = drizzle(env.DB);
+  if (isLogin) return handleLogin(request, db, env);
 
   // Every other route needs a token
-  if (!(await isAuthenticated(request, env))) {
+  const user = await currentUser(request, db, env);
+  if (!user) {
     const response = errorResponse("Authentication required", 401);
     response.headers.set("WWW-Authenticate", "Bearer");
     return response;
   }
 
-  return route(request, drizzle(env.DB), url);
+  return route(request, db, url, user);
 }
 
 export default {

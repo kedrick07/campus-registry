@@ -34,6 +34,15 @@ describe("POST /api/auth/login", () => {
     expect((await api("/api/courses", { token: data.token })).status).toBe(200);
   });
 
+  it("still accepts existing usernames and passwords outside new-user rules", async () => {
+    const legacyPassword = "a".repeat(150);
+    await env.DB.prepare("INSERT INTO users (username, password_hash, role) VALUES (?, ?, 'admin')")
+      .bind("legacy.name", await hashPassword(legacyPassword)).run();
+    const { status, data } = await login({ username: "legacy.name", password: legacyPassword });
+    expect(status).toBe(200);
+    expect((await api("/api/auth/me", { token: data.token })).data.role).toBe("admin");
+  });
+
   it("gives the same answer for a wrong password and an unknown user", async () => {
     await addUser("admin");
     const wrong = await login({ username: "admin", password: "nope" });
@@ -78,7 +87,7 @@ describe("protected routes", () => {
     expect(headers.get("Access-Control-Allow-Origin")).toBe(ORIGIN);
   });
 
-  const user = { id: 1, username: "admin" };
+  const user = { id: 1, username: "admin", role: "admin" };
 
   it.each([
     ["is not a JWT", async () => "nonsense"],

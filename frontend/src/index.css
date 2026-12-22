@@ -136,6 +136,21 @@ select:focus-visible { outline: 3px solid #c1784f; outline-offset: 3px; }
 .course-list button { flex-shrink: 0; white-space: nowrap; }
 .form-section h2 + form, .course-list + form, .form-section .empty + form { margin-top: 20px; }
 
+fieldset { display: grid; min-width: 0; padding: 0; margin: 0; border: 0; }
+.account-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 20px; color: #607066; font-size: 0.85rem; }
+.account-nav span { margin-right: auto; }
+.account-nav button { padding: 8px 12px; color: #294d3f; background: #e4e9dc; }
+.account-nav button[aria-current="page"] { color: #fff; background: #294d3f; }
+.account-form { max-width: 480px; margin-top: 40px; }
+.account-form .status-message { margin-bottom: 16px; }
+.form-section fieldset select { width: 100%; margin-bottom: 20px; padding: 12px; font-size: 1rem; }
+.table-scroll { overflow-x: auto; margin-top: 24px; }
+.users-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.88rem; }
+.users-table th, .users-table td { padding: 14px 10px; border-bottom: 1px solid #c6cfc0; vertical-align: top; overflow-wrap: anywhere; }
+.users-table th { color: #607066; font-size: 0.75rem; text-transform: uppercase; }
+.user-actions { display: flex; flex-wrap: wrap; }
+.user-actions button { white-space: nowrap; }
+
 @media (max-width: 700px) {
   .page { padding: 40px 20px 60px; }
   .layout { grid-template-columns: minmax(0, 1fr); gap: 40px; }

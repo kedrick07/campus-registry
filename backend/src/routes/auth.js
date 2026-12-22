@@ -8,11 +8,15 @@ import { users } from "../schema.js";
 const FAILURE_DELAY_MS = 500;
 let dummyHash; // used when the username doesn't exist
 
-// True when the request carries a valid "Authorization: Bearer <token>" header
-export async function isAuthenticated(request, env) {
+// Return the current account, not just the claims in the token
+export async function currentUser(request, db, env) {
   const [scheme, token] = (request.headers.get("Authorization") ?? "").split(" ");
-  if (scheme !== "Bearer" || !token) return false;
-  return (await verifyToken(token, env.JWT_SECRET)) !== null;
+  if (scheme !== "Bearer" || !token) return null;
+  const claims = await verifyToken(token, env.JWT_SECRET);
+  if (!claims) return null;
+  const user = await db.select({ id: users.id, username: users.username, role: users.role })
+    .from(users).where(eq(users.id, claims.sub)).get();
+  return user && user.username === claims.username && user.role === claims.role ? user : null;
 }
 
 // POST /api/auth/login

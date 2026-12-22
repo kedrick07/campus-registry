@@ -30,11 +30,12 @@ export const enrolments = sqliteTable("enrolments", {
   index("enrolments_course_idx").on(table.courseId)
 ]);
 
-// Admin accounts, created with "npm run create-admin" (there is no sign-up)
+// Accounts are created by an admin; there is no public sign-up
 export const users = sqliteTable("users", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   username: text("username").notNull(),
   passwordHash: text("password_hash").notNull(),
+  role: text("role").notNull().default("user"),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`)
 }, (table) => [
   uniqueIndex("users_username_unique").on(table.username)
