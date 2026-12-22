@@ -10,8 +10,7 @@
     {
       "binding": "DB",
       "database_name": "campus-registry-db",
-      // Replace with the ID printed by "wrangler d1 create"
-      "database_id": "YOUR_DATABASE_ID"
+      "database_id": "d90e4c59-7a88-4e50-9215-e618868f8361"
     }
   ]
 }

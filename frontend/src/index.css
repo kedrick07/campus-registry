@@ -1,0 +1,102 @@
+:root {
+  font-family: "Trebuchet MS", sans-serif;
+  color: #23332d;
+  background: #f3f1e9;
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; }
+
+button, input { font: inherit; }
+
+.page {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 64px 32px 80px;
+}
+
+.page-header {
+  padding-bottom: 36px;
+  border-bottom: 1px solid #aeb9a9;
+}
+
+.eyebrow, .section-number {
+  margin: 0 0 16px;
+  color: #607466;
+  font-size: 0.72rem;
+  font-weight: bold;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+h1, h2 {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-weight: normal;
+}
+
+h1 { font-size: clamp(3rem, 7vw, 5.5rem); line-height: 1; letter-spacing: -0.05em; }
+h1 span { color: #c1784f; }
+.page-header > p:last-child { color: #607066; margin: 18px 0 0; }
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.85fr) minmax(0, 1.4fr);
+  gap: 48px;
+  padding-top: 40px;
+}
+
+.form-section {
+  background: #e4e9dc;
+  padding: 32px;
+  align-self: start;
+}
+
+h2 { font-size: 2rem; }
+.section-description { color: #607066; line-height: 1.5; margin: 12px 0 28px; }
+form { display: grid; }
+label { font-size: 0.83rem; font-weight: bold; margin-bottom: 8px; }
+input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #a5b3a5;
+  border-radius: 0;
+  background: #fbfbf7;
+  color: inherit;
+  margin-bottom: 20px;
+}
+
+button {
+  cursor: pointer;
+  border: 0;
+}
+
+form button {
+  display: flex;
+  justify-content: space-between;
+  padding: 14px 16px;
+  color: #fff;
+  background: #294d3f;
+  font-weight: bold;
+}
+
+form button:hover { background: #1c3b2e; }
+button:focus-visible, input:focus-visible { outline: 3px solid #c1784f; outline-offset: 3px; }
+.list-header { display: flex; justify-content: space-between; align-items: end; gap: 16px; }
+.count { color: #607066; font-size: 0.82rem; white-space: nowrap; padding-bottom: 5px; }
+.empty { color: #607066; border-top: 1px solid #c6cfc0; margin-top: 24px; padding-top: 24px; }
+.student-list { list-style: none; padding: 0; margin: 24px 0 0; border-top: 1px solid #c6cfc0; }
+.student-list li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 20px 0; border-bottom: 1px solid #c6cfc0; }
+.student-details { display: grid; gap: 6px; min-width: 0; }
+.student-details strong, .student-details span { overflow-wrap: anywhere; }
+.student-details span { color: #607066; font-size: 0.88rem; }
+.delete-button { color: #8c4c35; background: transparent; padding: 8px; }
+.delete-button:hover { text-decoration: underline; }
+
+@media (max-width: 700px) {
+  .page { padding: 40px 20px 60px; }
+  .layout { grid-template-columns: 1fr; gap: 40px; }
+  .form-section { padding: 24px; }
+}

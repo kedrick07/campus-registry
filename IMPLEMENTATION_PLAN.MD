@@ -166,12 +166,12 @@ This is a local-development prototype. DELETE returns a success message even if 
 
 ### Phase 1: Baseline (the lab)
 - [x] Create `campus-registry` folder, `backend` and `frontend`
-- [ ] Install packages, create D1 database, configure `wrangler.jsonc`
-- [ ] Define Drizzle schema and create the local table
-- [ ] Implement GET, POST and DELETE in the Worker
-- [ ] Build the React form and list, configure the Vite proxy
-- [ ] Test: add 3+ records, refresh, confirm they persist, delete one
-- [ ] Take screenshots for the lab submission
+- [x] Install packages, create D1 database, configure `wrangler.jsonc`
+- [x] Define Drizzle schema and create the local table
+- [x] Implement GET, POST and DELETE in the Worker
+- [x] Build the React form and list, configure the Vite proxy
+- [x] Test: add 3+ records, refresh, confirm they persist, delete one
+- [x] Take screenshots for the lab submission
 
 ### Phase 2: Repo and docs
 - [x] Add root `.gitignore` (`node_modules/`, `.wrangler/`, `.dev.vars`, `dist/`, `.env`)
