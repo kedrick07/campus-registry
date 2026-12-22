@@ -175,8 +175,8 @@ This is a local-development prototype. DELETE returns a success message even if 
 
 ### Phase 2: Repo and docs
 - [x] Add root `.gitignore` (`node_modules/`, `.wrangler/`, `.dev.vars`, `dist/`, `.env`)
-- [ ] `git init -b main`, first commit, push to GitHub as `campus-registry`
-- [ ] Write README (this document, trimmed) with screenshots
+- [x] `git init -b main`, first commit, push to GitHub as `campus-registry`
+- [x] Write README (this document, trimmed) with screenshots
 
 ### Phase 3: Lab exercises
 - [ ] Add a `course` column (SQL table, Drizzle schema, React form)
